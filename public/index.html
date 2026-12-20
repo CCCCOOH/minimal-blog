@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>留白 · 极简博客</title>
+  <meta name="description" content="极简风格、轻量化的个人博客。">
+  <link rel="alternate" type="application/rss+xml" title="RSS Feed" href="/rss.xml">
+  <link rel="stylesheet" href="/css/style.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('blog-theme');
+        if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div id="progressBar" class="progress-bar"></div>
+
+  <header class="site-header">
+    <a href="/" class="site-brand" data-link>
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span id="siteTitle">留白</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="/" data-link data-nav="home">文章</a>
+      <a href="/archive" data-link data-nav="archive">归档</a>
+      <a href="/about" data-link data-nav="about">关于</a>
+      <button type="button" id="searchOpenBtn" class="icon-btn" title="搜索 (⌘K)" aria-label="搜索">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </button>
+      <button type="button" id="themeToggleBtn" class="icon-btn" title="切换深浅主题" aria-label="切换主题">
+        <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="app" class="site-main"></main>
+
+  <footer class="site-footer">
+    <span id="siteFooter">留白 · 用简洁记录值得留下的事</span>
+    <div class="footer-links">
+      <a href="/rss.xml" target="_blank" rel="noopener">RSS</a>
+      <a href="/admin">写作后台</a>
+    </div>
+  </footer>
+
+  <!-- Search Modal -->
+  <div id="searchModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="搜索文章">
+    <div class="search-box">
+      <div class="search-input-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted)"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" type="text" placeholder="搜索标题、摘要或标签…" autocomplete="off">
+        <span style="font-size:0.75rem;color:var(--muted)">ESC</span>
+      </div>
+      <div id="searchResults" class="search-results"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "data/posts/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/uploads/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/rss.xml", "destination": "/api/index.mjs" },
+    { "source": "/sitemap.xml", "destination": "/api/index.mjs" },
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/(.*)", "destination": "/admin.html" },
+    { "source": "/post/(.*)", "destination": "/index.html" },
+    { "source": "/archive", "destination": "/index.html" },
+    { "source": "/about", "destination": "/index.html" }
+  ]
+}

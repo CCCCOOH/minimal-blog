@@ -1,0 +1,16 @@
+{
+  "name": "minimal-blog",
+  "version": "1.0.0",
+  "description": "极简、轻量化 Markdown + 所见即所得博客系统（零外部依赖）",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

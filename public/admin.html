@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>写作后台 · 留白</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('blog-theme');
+        if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="admin-body">
+  <!-- Login View -->
+  <div id="loginView" class="login-shell hidden">
+    <form id="loginForm" class="login-card">
+      <h1>写作后台</h1>
+      <p class="hint">输入管理员密码进入 Markdown / 所见即所得编辑器（初始密码默认为 <code>admin123</code>）。</p>
+      <div class="field">
+        <label for="loginPassword">密码</label>
+        <input id="loginPassword" type="password" class="input" placeholder="请输入密码" required autocomplete="current-password">
+      </div>
+      <div id="loginError" style="color:var(--danger);font-size:0.84rem;margin-bottom:12px" class="hidden"></div>
+      <button type="submit" class="btn btn-primary btn-block">登录后台</button>
+      <div style="margin-top:16px;text-align:center">
+        <a href="/" style="font-size:0.82rem;color:var(--muted)">← 返回博客首页</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Studio View -->
+  <div id="studioView" class="admin-layout hidden">
+    <aside id="sidebar" class="admin-sidebar">
+      <div class="sidebar-head">
+        <a href="/" class="sidebar-brand" title="打开阅读前台">
+          <span class="brand-dot"></span>
+          <span id="adminBrand">留白</span>
+        </a>
+        <div style="display:flex;gap:4px">
+          <button type="button" id="themeBtn" class="icon-btn" title="切换主题" aria-label="切换主题">◐</button>
+          <button type="button" id="mobileCloseBtn" class="icon-btn hidden" aria-label="关闭侧栏">✕</button>
+        </div>
+      </div>
+
+      <div class="sidebar-actions">
+        <button type="button" id="newPostBtn" class="btn btn-primary" style="flex:1">+ 新建文章</button>
+        <button type="button" id="settingsBtn" class="btn" title="站点设置">设置</button>
+      </div>
+
+      <div style="padding:8px 12px 2px">
+        <input id="postFilterInput" type="text" class="input" style="padding:6px 10px;font-size:0.82rem" placeholder="筛选文章…">
+      </div>
+
+      <div id="postList" class="sidebar-list"></div>
+
+      <div class="sidebar-foot">
+        <a href="/" target="_blank" class="btn btn-sm">查看前台 ↗</a>
+        <button type="button" id="logoutBtn" class="btn btn-sm">退出</button>
+      </div>
+    </aside>
+
+    <!-- Main Editor Pane -->
+    <main class="editor-main">
+      <!-- Top Bar -->
+      <div id="editorTopbar" class="editor-topbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <button type="button" id="mobileMenuBtn" class="btn btn-sm hidden">列表</button>
+          <div class="mode-tabs" role="tablist" aria-label="编辑模式">
+            <button type="button" class="mode-tab" data-mode="wysiwyg">所见即所得</button>
+            <button type="button" class="mode-tab" data-mode="split">分屏预览</button>
+            <button type="button" class="mode-tab" data-mode="markdown">Markdown</button>
+          </div>
+        </div>
+        <div class="editor-topbar-right">
+          <span id="saveHint" class="save-hint">已保存</span>
+          <select id="statusSelect" class="select" style="width:auto;padding:5px 10px;font-size:0.82rem">
+            <option value="draft">草稿</option>
+            <option value="published">已发布</option>
+          </select>
+          <button type="button" id="downloadMdBtn" class="btn btn-sm" title="下载 .md 文件">导出</button>
+          <button type="button" id="previewLiveBtn" class="btn btn-sm hidden" title="在新标签页查看已发布文章">预览 ↗</button>
+          <button type="button" id="deleteBtn" class="btn btn-sm btn-danger hidden">删除</button>
+          <button type="button" id="saveBtn" class="btn btn-primary btn-sm">保存 (⌘S)</button>
+        </div>
+      </div>
+
+      <!-- Formatting Toolbar -->
+      <div id="toolbar" class="toolbar" aria-label="格式化工具栏">
+        <button type="button" class="tb-btn" data-cmd="h1" title="一级标题">H1</button>
+        <button type="button" class="tb-btn" data-cmd="h2" title="二级标题">H2</button>
+        <button type="button" class="tb-btn" data-cmd="h3" title="三级标题">H3</button>
+        <span class="tb-sep"></span>
+        <button type="button" class="tb-btn" data-cmd="bold" title="加粗"><b>B</b></button>
+        <button type="button" class="tb-btn" data-cmd="italic" title="斜体"><i>I</i></button>
+        <button type="button" class="tb-btn" data-cmd="strike" title="删除线"><s>S</s></button>
+        <button type="button" class="tb-btn" data-cmd="inlineCode" title="行内代码">&lt;/&gt;</button>
+        <span class="tb-sep"></span>
+        <button type="button" class="tb-btn" data-cmd="quote" title="引用">”</button>
+        <button type="button" class="tb-btn" data-cmd="ul" title="无序列表">• 列表</button>
+        <button type="button" class="tb-btn" data-cmd="ol" title="有序列表">1. 列表</button>
+        <button type="button" class="tb-btn" data-cmd="task" title="待办清单">☑ 待办</button>
+        <span class="tb-sep"></span>
+        <button type="button" class="tb-btn" data-cmd="codeblock" title="代码块">代码块</button>
+        <button type="button" class="tb-btn" data-cmd="table" title="插入表格">表格</button>
+        <button type="button" class="tb-btn" data-cmd="hr" title="分隔线">─</button>
+        <button type="button" class="tb-btn" data-cmd="link" title="插入链接">链接</button>
+        <button type="button" class="tb-btn" data-cmd="image" title="上传或插入图片">图片</button>
+        <input id="imageFileInput" type="file" accept="image/*" class="hidden">
+      </div>
+
+      <!-- Editor Workspace -->
+      <div id="editorScroll" class="editor-scroll">
+        <div class="editor-meta-strip">
+          <input id="titleInput" class="editor-title-input" type="text" placeholder="输入文章标题…">
+          <div class="editor-meta-row">
+            <label title="文章路径标识">
+              路径 <input id="slugInput" class="meta-inline" style="width:150px" type="text" placeholder="自动生成">
+            </label>
+            <label>
+              日期 <input id="dateInput" class="meta-inline" type="date">
+            </label>
+            <label>
+              标签 <input id="tagsInput" class="meta-inline" style="width:160px" type="text" placeholder="随笔, 技术">
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer">
+              <input id="pinnedInput" type="checkbox"> 置顶
+            </label>
+            <label>
+              封面 <input id="coverInput" class="meta-inline" style="width:150px" type="text" placeholder="可选图片URL">
+            </label>
+          </div>
+        </div>
+
+        <!-- WYSIWYG Canvas -->
+        <div id="wysiwygWrap" class="editor-canvas-wrap">
+          <div
+            id="wysiwygEditor"
+            class="wysiwyg-area prose"
+            contenteditable="true"
+            spellcheck="false"
+            data-placeholder="开始写作… 支持 # 标题、- 列表、> 引用、``` 代码块等 Markdown 快捷语法，也可直接粘贴图片。"
+          ></div>
+        </div>
+
+        <!-- Pure Markdown Canvas -->
+        <div id="markdownWrap" class="editor-canvas-wrap hidden">
+          <textarea id="markdownEditor" class="markdown-textarea" placeholder="在此输入 Markdown 内容…"></textarea>
+        </div>
+
+        <!-- Split Canvas -->
+        <div id="splitWrap" class="split-grid hidden">
+          <div class="split-pane left">
+            <textarea id="splitMarkdownEditor" class="markdown-textarea" placeholder="左侧输入 Markdown，右侧实时预览…"></textarea>
+          </div>
+          <div class="split-pane">
+            <div id="splitPreview" class="prose"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings Workspace -->
+      <div id="settingsPane" class="editor-scroll hidden">
+        <form id="settingsForm" class="settings-wrap">
+          <h2>站点设置</h2>
+          <p class="desc">修改后会立即写入 <code>data/site.json</code> 并同步到前台。</p>
+
+          <div class="field">
+            <label for="setTitle">博客名称</label>
+            <input id="setTitle" class="input" type="text" required>
+          </div>
+          <div class="field">
+            <label for="setSubtitle">副标题 / 一句话简介</label>
+            <input id="setSubtitle" class="input" type="text">
+          </div>
+          <div class="field">
+            <label for="setAuthor">作者</label>
+            <input id="setAuthor" class="input" type="text">
+          </div>
+          <div class="field">
+            <label for="setBio">关于页内容（支持 Markdown）</label>
+            <textarea id="setBio" class="textarea" rows="5"></textarea>
+          </div>
+          <div class="field">
+            <label for="setFooter">页脚文案</label>
+            <input id="setFooter" class="input" type="text">
+          </div>
+          <div class="field">
+            <label for="setSiteUrl">站点 URL（用于 RSS / Sitemap）</label>
+            <input id="setSiteUrl" class="input" type="url" placeholder="https://example.com">
+          </div>
+          <div class="field">
+            <label for="setEditorMode">默认编辑模式</label>
+            <select id="setEditorMode" class="select">
+              <option value="wysiwyg">所见即所得</option>
+              <option value="split">分屏预览</option>
+              <option value="markdown">Markdown 源码</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="setNewPassword">修改后台密码（留空则不修改，至少 6 位）</label>
+            <input id="setNewPassword" class="input" type="password" placeholder="新密码">
+          </div>
+
+          <div style="display:flex;gap:10px;margin-top:22px">
+            <button type="submit" class="btn btn-primary">保存设置</button>
+            <button type="button" id="closeSettingsBtn" class="btn">返回编辑器</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Status Bar -->
+      <div class="editor-statusbar">
+        <span id="wordStats">0 字 · 约 1 分钟阅读</span>
+        <span>支持拖放/粘贴图片上传 · 文件保存于 <code>data/posts/</code></span>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>
