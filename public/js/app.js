@@ -17,6 +17,33 @@ function formatDate(dateStr) {
   return String(dateStr).slice(0, 10);
 }
 
+function formatDateTime(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 10);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function getLikedSet() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem('blog-liked-posts') || '[]'));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveLikedSet(set) {
+  try {
+    localStorage.setItem('blog-liked-posts', JSON.stringify([...set]));
+  } catch {}
+}
+
+function setMetaDescription(text) {
+  const el = document.querySelector('meta[name="description"]');
+  if (el && text) el.setAttribute('content', text);
+}
+
 function updateThemeIcon() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const icon = document.getElementById('themeIcon');
@@ -52,6 +79,7 @@ function updateChrome() {
 function renderHome() {
   setActiveNav('home');
   document.title = state.site.title || '留白';
+  setMetaDescription(state.site.subtitle || '');
   progressBar.style.width = '0';
 
   const allTags = [...new Set(state.posts.flatMap((p) => p.tags || []))];
@@ -81,6 +109,10 @@ function renderHome() {
               <time>${escapeHtml(formatDate(p.date))}</time>
               <span>·</span>
               <span>约 ${p.readingMinutes || 1} 分钟</span>
+              <span>·</span>
+              <span>${p.views || 0} 阅读</span>
+              ${p.likes ? `<span>·</span><span>${p.likes} 赞</span>` : ''}
+              ${p.comments ? `<span>·</span><span>${p.comments} 评论</span>` : ''}
               ${p.pinned ? '<span class="pin-badge">置顶</span>' : ''}
             </div>
             <h2 class="post-item-title">${escapeHtml(p.title)}</h2>
@@ -128,10 +160,15 @@ async function renderPost(slug) {
   }
   const { post } = await res.json();
   document.title = `${post.title} · ${state.site.title}`;
+  setMetaDescription(post.excerpt || state.site.subtitle || '');
   const contentHtml = parseMarkdown(post.content || '');
   const coverHtml = post.cover
     ? `<div class="article-cover"><img src="${escapeHtml(post.cover)}" alt="${escapeHtml(post.title)}"></div>`
     : '';
+  const likedSet = getLikedSet();
+  let isLiked = likedSet.has(post.slug);
+  let likesCount = post.likes || 0;
+  let viewsCount = post.views || 0;
 
   appEl.innerHTML = `
     <article>
@@ -144,11 +181,40 @@ async function renderPost(slug) {
           <span>${post.words || 0} 字</span>
           <span>·</span>
           <span>约 ${post.readingMinutes || 1} 分钟</span>
+          <span>·</span>
+          <span id="postViewsText">${viewsCount} 阅读</span>
           ${post.tags?.length ? `<span>·</span><span>${post.tags.map((t) => `#${escapeHtml(t)}`).join(' ')}</span>` : ''}
         </div>
         ${coverHtml}
       </header>
       <div class="prose">${contentHtml}</div>
+
+      <section class="article-engage">
+        <button type="button" id="likeBtn" class="like-btn ${isLiked ? 'liked' : ''}" aria-pressed="${isLiked}">
+          <span class="heart">${isLiked ? '♥' : '♡'}</span>
+          <span id="likeText">${likesCount} ${isLiked ? '已赞' : '点赞'}</span>
+        </button>
+        <span class="engage-sub">觉得写得不错，留个赞或写句话吧</span>
+      </section>
+
+      <section class="comments-section" aria-label="评论区">
+        <div class="comments-head">
+          <h3>评论</h3>
+          <span id="commentCountText">${post.comments || 0} 条评论</span>
+        </div>
+        <form id="commentForm" class="comment-form">
+          <input type="text" name="website" class="hp-field" tabindex="-1" autocomplete="off">
+          <textarea id="commentContent" class="textarea" rows="3" maxlength="1000" placeholder="写下你的想法…" required></textarea>
+          <div class="comment-form-row">
+            <input id="commentAuthor" class="input" type="text" maxlength="40" placeholder="昵称（可选，默认匿名读者）" style="max-width:240px">
+            <button type="submit" id="commentSubmitBtn" class="btn btn-primary btn-sm">发布评论</button>
+          </div>
+          <div id="commentError" class="hidden" style="color:var(--danger);font-size:0.82rem"></div>
+        </form>
+        <div id="commentList" class="comment-list">
+          <div class="empty-state" style="padding:24px 0">正在加载评论…</div>
+        </div>
+      </section>
     </article>
   `;
 
@@ -164,6 +230,135 @@ async function renderPost(slug) {
         btn.textContent = '失败';
       }
     });
+  });
+
+  // Record view (deduped per browser session tab)
+  const viewKey = `blog-viewed:${post.slug}`;
+  if (!sessionStorage.getItem(viewKey)) {
+    sessionStorage.setItem(viewKey, '1');
+    fetch(`/api/posts/${encodeURIComponent(post.slug)}/view`, { method: 'POST' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        viewsCount = data.views;
+        const el = document.getElementById('postViewsText');
+        if (el) el.textContent = `${viewsCount} 阅读`;
+        const cached = state.posts.find((p) => p.slug === post.slug);
+        if (cached) cached.views = viewsCount;
+      })
+      .catch(() => {});
+  }
+
+  // Wire like button
+  const likeBtn = document.getElementById('likeBtn');
+  likeBtn?.addEventListener('click', async () => {
+    const action = isLiked ? 'unlike' : 'like';
+    likeBtn.disabled = true;
+    try {
+      const r = await fetch(`/api/posts/${encodeURIComponent(post.slug)}/like`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      if (r.ok) {
+        const data = await r.json();
+        isLiked = action === 'like';
+        likesCount = data.likes;
+        const set = getLikedSet();
+        if (isLiked) set.add(post.slug);
+        else set.delete(post.slug);
+        saveLikedSet(set);
+        likeBtn.classList.toggle('liked', isLiked);
+        likeBtn.setAttribute('aria-pressed', String(isLiked));
+        likeBtn.querySelector('.heart').textContent = isLiked ? '♥' : '♡';
+        document.getElementById('likeText').textContent = `${likesCount} ${isLiked ? '已赞' : '点赞'}`;
+        const cached = state.posts.find((p) => p.slug === post.slug);
+        if (cached) cached.likes = likesCount;
+      }
+    } finally {
+      likeBtn.disabled = false;
+    }
+  });
+
+  // Load & render comments
+  const commentListEl = document.getElementById('commentList');
+  const commentCountText = document.getElementById('commentCountText');
+  const renderComments = (comments) => {
+    if (commentCountText) commentCountText.textContent = `${comments.length} 条评论`;
+    const cached = state.posts.find((p) => p.slug === post.slug);
+    if (cached) cached.comments = comments.length;
+    if (!commentListEl) return;
+    if (!comments.length) {
+      commentListEl.innerHTML = `<div class="empty-state" style="padding:24px 0">还没有评论，来写第一条吧。</div>`;
+      return;
+    }
+    commentListEl.innerHTML = comments
+      .map(
+        (c) => `
+      <div class="comment-item">
+        <div class="comment-meta">
+          <span class="comment-author">${escapeHtml(c.author || '匿名读者')}</span>
+          <span class="comment-time">${escapeHtml(formatDateTime(c.createdAt))}</span>
+        </div>
+        <p class="comment-body">${escapeHtml(c.content)}</p>
+      </div>`
+      )
+      .join('');
+  };
+
+  let currentComments = [];
+  fetch(`/api/posts/${encodeURIComponent(post.slug)}/comments`)
+    .then((r) => (r.ok ? r.json() : { comments: [] }))
+    .then((d) => {
+      currentComments = d.comments || [];
+      renderComments(currentComments);
+    })
+    .catch(() => renderComments([]));
+
+  // Wire comment submission
+  const commentForm = document.getElementById('commentForm');
+  const commentAuthor = document.getElementById('commentAuthor');
+  const commentContent = document.getElementById('commentContent');
+  const commentError = document.getElementById('commentError');
+  const commentSubmitBtn = document.getElementById('commentSubmitBtn');
+  try {
+    const savedNick = localStorage.getItem('blog-comment-author');
+    if (savedNick && commentAuthor) commentAuthor.value = savedNick;
+  } catch {}
+
+  commentForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    commentError.classList.add('hidden');
+    const content = commentContent.value.trim();
+    const author = commentAuthor.value.trim();
+    const website = commentForm.elements.website?.value || '';
+    if (!content) return;
+    commentSubmitBtn.disabled = true;
+    commentSubmitBtn.textContent = '发布中…';
+    try {
+      const r = await fetch(`/api/posts/${encodeURIComponent(post.slug)}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ author, content, website }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        commentError.textContent = data.error || '发布失败，请稍后重试';
+        commentError.classList.remove('hidden');
+        return;
+      }
+      if (author) {
+        try { localStorage.setItem('blog-comment-author', author); } catch {}
+      }
+      commentContent.value = '';
+      if (data.comment) {
+        currentComments = [data.comment, ...currentComments];
+        renderComments(currentComments);
+      }
+    } finally {
+      commentSubmitBtn.disabled = false;
+      commentSubmitBtn.textContent = '发布评论';
+    }
   });
 
   window.scrollTo(0, 0);

@@ -14,10 +14,8 @@
     { "source": "/uploads/(.*)", "destination": "/api/index.mjs?__route=/uploads/$1" },
     { "source": "/rss.xml", "destination": "/api/index.mjs?__route=/rss.xml" },
     { "source": "/sitemap.xml", "destination": "/api/index.mjs?__route=/sitemap.xml" },
+    { "source": "/robots.txt", "destination": "/api/index.mjs?__route=/robots.txt" },
     { "source": "/admin", "destination": "/admin.html" },
-    { "source": "/admin/(.*)", "destination": "/admin.html" },
-    { "source": "/post/(.*)", "destination": "/index.html" },
-    { "source": "/archive", "destination": "/index.html" },
-    { "source": "/about", "destination": "/index.html" }
+    { "source": "/admin/(.*)", "destination": "/admin.html" }
   ]
 }

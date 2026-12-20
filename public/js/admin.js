@@ -25,6 +25,8 @@ const editorTopbar = document.getElementById('editorTopbar');
 const toolbar = document.getElementById('toolbar');
 const editorScroll = document.getElementById('editorScroll');
 const settingsPane = document.getElementById('settingsPane');
+const analyticsPane = document.getElementById('analyticsPane');
+const analyticsContent = document.getElementById('analyticsContent');
 
 const wysiwygWrap = document.getElementById('wysiwygWrap');
 const wysiwygEditor = document.getElementById('wysiwygEditor');
@@ -154,6 +156,7 @@ function renderPostList() {
 function showEditorPane() {
   state.showingSettings = false;
   settingsPane.classList.add('hidden');
+  analyticsPane.classList.add('hidden');
   editorTopbar.classList.remove('hidden');
   toolbar.classList.remove('hidden');
   editorScroll.classList.remove('hidden');
@@ -164,6 +167,7 @@ function showSettingsPane() {
   editorTopbar.classList.add('hidden');
   toolbar.classList.add('hidden');
   editorScroll.classList.add('hidden');
+  analyticsPane.classList.add('hidden');
   settingsPane.classList.remove('hidden');
 
   document.getElementById('setTitle').value = state.site.title || '';
@@ -174,6 +178,140 @@ function showSettingsPane() {
   document.getElementById('setSiteUrl').value = state.site.siteUrl || '';
   document.getElementById('setEditorMode').value = state.site.editorMode || 'wysiwyg';
   document.getElementById('setNewPassword').value = '';
+}
+
+function formatDateTime(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 10);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function showAnalyticsPane() {
+  state.showingSettings = true;
+  editorTopbar.classList.add('hidden');
+  toolbar.classList.add('hidden');
+  editorScroll.classList.add('hidden');
+  settingsPane.classList.add('hidden');
+  analyticsPane.classList.remove('hidden');
+  sidebar.classList.remove('mobile-open');
+  analyticsContent.innerHTML = `<div class="empty-state">加载统计数据…</div>`;
+
+  const res = await fetch('/api/admin/analytics');
+  if (!res.ok) {
+    analyticsContent.innerHTML = `<div class="empty-state">加载失败，请稍后重试。</div>`;
+    return;
+  }
+  const data = await res.json();
+  const s = data.summary || {};
+  const daily = data.daily || [];
+  const maxViews = Math.max(...daily.map((d) => d.views || 0), 1);
+
+  const chartHtml = daily
+    .map((d) => {
+      const pct = d.views > 0 ? Math.max(8, Math.round((d.views / maxViews) * 100)) : 4;
+      const label = String(d.day || '').slice(5);
+      return `
+        <div class="trend-col" title="${escapeHtml(d.day)}：${d.views} 次浏览">
+          <span class="trend-val">${d.views > 0 ? d.views : ''}</span>
+          <div class="trend-bar-wrap">
+            <div class="trend-bar ${d.views === 0 ? 'zero' : ''}" style="height:${pct}%"></div>
+          </div>
+          <span class="trend-label">${escapeHtml(label)}</span>
+        </div>`;
+    })
+    .join('');
+
+  const rowsHtml = (data.posts || [])
+    .map(
+      (p) => `
+      <tr>
+        <td>
+          <button type="button" class="stats-post-link" data-edit-slug="${escapeHtml(p.slug)}">${escapeHtml(p.title)}</button>
+        </td>
+        <td><span class="status-pill ${p.status === 'published' ? 'published' : 'draft'}">${p.status === 'published' ? '已发布' : '草稿'}</span></td>
+        <td class="num">${p.views || 0}</td>
+        <td class="num">${p.likes || 0}</td>
+        <td class="num">${p.comments || 0}</td>
+      </tr>`
+    )
+    .join('');
+
+  const commentsHtml = (data.recentComments || []).length
+    ? data.recentComments
+        .map(
+          (c) => `
+        <div class="mod-comment-item" data-comment-row="${escapeHtml(c.id)}">
+          <div style="min-width:0;flex:1">
+            <div class="comment-meta" style="margin-bottom:4px">
+              <span class="comment-author">${escapeHtml(c.author || '匿名读者')}</span>
+              <span class="comment-time">${escapeHtml(formatDateTime(c.createdAt))}</span>
+              <span class="comment-time">· 《${escapeHtml(c.postTitle)}》</span>
+            </div>
+            <p class="comment-body" style="font-size:0.88rem">${escapeHtml(c.content)}</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-danger" data-del-comment="${escapeHtml(c.id)}">删除</button>
+        </div>`
+        )
+        .join('')
+    : `<div class="empty-state" style="padding:20px 0">暂无评论</div>`;
+
+  analyticsContent.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">总浏览量</div><div class="kpi-value">${s.totalViews || 0}</div></div>
+      <div class="kpi-card"><div class="kpi-label">今日浏览</div><div class="kpi-value">${s.todayViews || 0}</div></div>
+      <div class="kpi-card"><div class="kpi-label">总点赞数</div><div class="kpi-value">${s.totalLikes || 0}</div></div>
+      <div class="kpi-card"><div class="kpi-label">总评论数</div><div class="kpi-value">${s.totalComments || 0}</div></div>
+      <div class="kpi-card"><div class="kpi-label">已发布 / 草稿</div><div class="kpi-value">${s.publishedCount || 0} <span style="font-size:1rem;color:var(--muted);font-weight:400">/ ${s.draftCount || 0}</span></div></div>
+    </div>
+
+    <div class="dash-card">
+      <h3>近 14 天浏览趋势</h3>
+      <div class="trend-chart">${chartHtml}</div>
+    </div>
+
+    <div class="dash-card">
+      <h3>文章数据排行</h3>
+      <div style="overflow-x:auto">
+        <table class="stats-table">
+          <thead>
+            <tr>
+              <th>标题</th>
+              <th>状态</th>
+              <th class="num">浏览</th>
+              <th class="num">点赞</th>
+              <th class="num">评论</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml || '<tr><td colspan="5" class="empty-state">暂无文章</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="dash-card">
+      <h3>最新评论管理</h3>
+      <div>${commentsHtml}</div>
+    </div>
+  `;
+
+  analyticsContent.querySelectorAll('[data-edit-slug]').forEach((btn) => {
+    btn.addEventListener('click', () => loadPost(btn.getAttribute('data-edit-slug')));
+  });
+
+  analyticsContent.querySelectorAll('[data-del-comment]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-del-comment');
+      if (!confirm('确定删除这条评论吗？')) return;
+      const r = await fetch(`/api/admin/comments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!r.ok) {
+        toast('删除评论失败');
+        return;
+      }
+      toast('评论已删除');
+      showAnalyticsPane();
+    });
+  });
 }
 
 function startNewPost() {
@@ -610,6 +748,9 @@ function wireEvents() {
     sidebar.classList.remove('mobile-open');
   });
 
+  document.getElementById('analyticsBtn').addEventListener('click', showAnalyticsPane);
+  document.getElementById('refreshAnalyticsBtn').addEventListener('click', showAnalyticsPane);
+  document.getElementById('closeAnalyticsBtn').addEventListener('click', showEditorPane);
   document.getElementById('settingsBtn').addEventListener('click', showSettingsPane);
   document.getElementById('closeSettingsBtn').addEventListener('click', showEditorPane);
 

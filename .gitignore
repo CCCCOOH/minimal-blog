@@ -4,4 +4,8 @@ node_modules/
 .vercel/
 .DS_Store
 data/site.json
+data/analytics.json
+data/comments.json
 data/uploads/
+.vercel
+.env*

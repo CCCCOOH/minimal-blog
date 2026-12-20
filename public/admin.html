@@ -49,7 +49,8 @@
       </div>
 
       <div class="sidebar-actions">
-        <button type="button" id="newPostBtn" class="btn btn-primary" style="flex:1">+ 新建文章</button>
+        <button type="button" id="newPostBtn" class="btn btn-primary" style="flex:1">+ 新建</button>
+        <button type="button" id="analyticsBtn" class="btn" title="数据看板">数据</button>
         <button type="button" id="settingsBtn" class="btn" title="站点设置">设置</button>
       </div>
 
@@ -160,6 +161,25 @@
           </div>
           <div class="split-pane">
             <div id="splitPreview" class="prose"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analytics Dashboard Workspace -->
+      <div id="analyticsPane" class="editor-scroll hidden">
+        <div class="analytics-wrap">
+          <div class="analytics-header">
+            <div>
+              <h2>浏览数据看板</h2>
+              <p class="desc" style="margin:4px 0 0;color:var(--muted);font-size:0.86rem">实时统计站内阅读、点赞与评论数据。</p>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="button" id="refreshAnalyticsBtn" class="btn btn-sm">刷新</button>
+              <button type="button" id="closeAnalyticsBtn" class="btn btn-sm">返回编辑器</button>
+            </div>
+          </div>
+          <div id="analyticsContent">
+            <div class="empty-state">加载统计数据…</div>
           </div>
         </div>
       </div>
