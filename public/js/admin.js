@@ -188,6 +188,45 @@ function formatDateTime(isoStr) {
   return `${d.getMonth() + 1}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function formatDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s === 0) return '—';
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return rem ? `${m}分${rem}秒` : `${m}分`;
+}
+
+function formatLocation(item) {
+  const parts = [item.country, item.region, item.city].filter(Boolean);
+  return [...new Set(parts)].join(' · ') || '未知地区';
+}
+
+function formatReferrer(ref) {
+  if (!ref) return '直接访问';
+  try {
+    const u = new URL(ref);
+    return u.hostname || '直接访问';
+  } catch {
+    return String(ref).slice(0, 30);
+  }
+}
+
+function getBehaviorBadge(v) {
+  if (v.clickedRelated) return '<span class="behavior-pill good">点击相关文章</span>';
+  if (!v.slug) return '<span class="behavior-pill">站点浏览</span>';
+  if ((v.durationSec || 0) >= 60 || (v.scrollDepth || 0) >= 75) {
+    return '<span class="behavior-pill good">深度阅读</span>';
+  }
+  if ((v.durationSec || 0) > 0 && (v.durationSec || 0) < 15) {
+    return '<span class="behavior-pill bounce">快速跳出</span>';
+  }
+  if ((v.durationSec || 0) === 0) {
+    return '<span class="behavior-pill warn">刚打开/未记录</span>';
+  }
+  return '<span class="behavior-pill">正常阅读</span>';
+}
+
 async function showAnalyticsPane() {
   state.showingSettings = true;
   editorTopbar.classList.add('hidden');
@@ -238,6 +277,57 @@ async function showAnalyticsPane() {
     )
     .join('');
 
+  const visitorsHtml = (data.visitors || []).length
+    ? data.visitors
+        .map(
+          (v) => `
+        <tr>
+          <td>
+            <div style="font-weight:500">#${escapeHtml(String(v.visitorId || '').slice(0, 8))} ${v.totalVisits > 1 ? '<span class="behavior-pill good">回访</span>' : '<span class="behavior-pill">新访客</span>'}</div>
+            <div class="mono-sub">${escapeHtml(formatDateTime(v.lastSeen))}</div>
+          </td>
+          <td>
+            <div>${escapeHtml(formatLocation(v))}</div>
+            <div class="mono-sub">${escapeHtml(v.ip || '—')}${v.isp ? ' · ' + escapeHtml(v.isp) : ''}</div>
+          </td>
+          <td>
+            <div>${escapeHtml([v.device, v.os, v.browser].filter(Boolean).join(' / ') || '—')}</div>
+          </td>
+          <td class="num">${v.totalVisits || 1}</td>
+          <td class="num">${escapeHtml(formatDuration(v.avgDurationSec))}</td>
+          <td class="num">${v.maxScrollDepth || 0}%</td>
+          <td>${v.clickedRelated ? '<span class="behavior-pill good">已点击</span>' : '<span class="behavior-pill">未点击</span>'}</td>
+        </tr>`
+        )
+        .join('')
+    : `<tr><td colspan="7" class="empty-state" style="padding:20px 0">暂无访客记录（前台有访问后自动生成）</td></tr>`;
+
+  const visitsHtml = (data.recentVisits || []).length
+    ? data.recentVisits
+        .map(
+          (v) => `
+        <tr>
+          <td>
+            <div>${escapeHtml(formatDateTime(v.createdAt))}</div>
+            <div class="mono-sub">#${escapeHtml(String(v.visitorId || '').slice(0, 8))}</div>
+          </td>
+          <td>
+            <div style="font-weight:500;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(v.title || v.path)}">${escapeHtml(v.title || v.path)}</div>
+            <div class="mono-sub">${escapeHtml(formatReferrer(v.referrer))}</div>
+          </td>
+          <td>
+            <div>${escapeHtml(formatLocation(v))}</div>
+            <div class="mono-sub">${escapeHtml(v.ip || '—')}${v.isp ? ' · ' + escapeHtml(v.isp) : ''}</div>
+          </td>
+          <td>${escapeHtml([v.device, v.browser].filter(Boolean).join(' · ') || '—')}</td>
+          <td class="num">${escapeHtml(formatDuration(v.durationSec))}</td>
+          <td class="num">${v.slug ? `${v.scrollDepth || 0}%` : '—'}</td>
+          <td>${getBehaviorBadge(v)}</td>
+        </tr>`
+        )
+        .join('')
+    : `<tr><td colspan="7" class="empty-state" style="padding:20px 0">暂无浏览明细</td></tr>`;
+
   const commentsHtml = (data.recentComments || []).length
     ? data.recentComments
         .map(
@@ -261,14 +351,57 @@ async function showAnalyticsPane() {
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">总浏览量</div><div class="kpi-value">${s.totalViews || 0}</div></div>
       <div class="kpi-card"><div class="kpi-label">今日浏览</div><div class="kpi-value">${s.todayViews || 0}</div></div>
-      <div class="kpi-card"><div class="kpi-label">总点赞数</div><div class="kpi-value">${s.totalLikes || 0}</div></div>
-      <div class="kpi-card"><div class="kpi-label">总评论数</div><div class="kpi-value">${s.totalComments || 0}</div></div>
+      <div class="kpi-card"><div class="kpi-label">独立访客</div><div class="kpi-value">${s.uniqueVisitors || 0}</div></div>
+      <div class="kpi-card"><div class="kpi-label">平均停留</div><div class="kpi-value" style="font-size:1.35rem">${escapeHtml(formatDuration(s.avgDurationSec))}</div></div>
+      <div class="kpi-card"><div class="kpi-label">相关点击率</div><div class="kpi-value">${s.relatedCtr || 0}%</div></div>
+      <div class="kpi-card"><div class="kpi-label">跳出率</div><div class="kpi-value">${s.bounceRate || 0}%</div></div>
+      <div class="kpi-card"><div class="kpi-label">总点赞 / 评论</div><div class="kpi-value">${s.totalLikes || 0} <span style="font-size:1rem;color:var(--muted);font-weight:400">/ ${s.totalComments || 0}</span></div></div>
       <div class="kpi-card"><div class="kpi-label">已发布 / 草稿</div><div class="kpi-value">${s.publishedCount || 0} <span style="font-size:1rem;color:var(--muted);font-weight:400">/ ${s.draftCount || 0}</span></div></div>
     </div>
 
     <div class="dash-card">
       <h3>近 14 天浏览趋势</h3>
       <div class="trend-chart">${chartHtml}</div>
+    </div>
+
+    <div class="dash-card">
+      <h3>访客行为画像（按独立访客汇总）</h3>
+      <div style="overflow-x:auto">
+        <table class="stats-table">
+          <thead>
+            <tr>
+              <th>访客 / 最近访问</th>
+              <th>地区 / IP / ISP</th>
+              <th>设备 / 浏览器</th>
+              <th class="num">总访问</th>
+              <th class="num">平均停留</th>
+              <th class="num">阅读深度</th>
+              <th>相关文章</th>
+            </tr>
+          </thead>
+          <tbody>${visitorsHtml}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="dash-card">
+      <h3>最新浏览记录（含地区 / IP / 停留与跳出分析）</h3>
+      <div style="overflow-x:auto">
+        <table class="stats-table">
+          <thead>
+            <tr>
+              <th>时间 / 访客</th>
+              <th>页面 / 来源</th>
+              <th>地区 / IP / ISP</th>
+              <th>设备</th>
+              <th class="num">停留</th>
+              <th class="num">深度</th>
+              <th>行为分析</th>
+            </tr>
+          </thead>
+          <tbody>${visitsHtml}</tbody>
+        </table>
+      </div>
     </div>
 
     <div class="dash-card">

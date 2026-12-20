@@ -51,3 +51,31 @@ CREATE TABLE IF NOT EXISTS blog_comments (
 
 CREATE INDEX IF NOT EXISTS idx_blog_comments_slug_created
   ON blog_comments (slug, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS blog_visit_events (
+  id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  path TEXT NOT NULL,
+  slug TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  country TEXT NOT NULL DEFAULT '',
+  region TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  isp TEXT NOT NULL DEFAULT '',
+  device TEXT NOT NULL DEFAULT '',
+  os TEXT NOT NULL DEFAULT '',
+  browser TEXT NOT NULL DEFAULT '',
+  referrer TEXT NOT NULL DEFAULT '',
+  screen TEXT NOT NULL DEFAULT '',
+  duration_sec INTEGER NOT NULL DEFAULT 0,
+  scroll_depth INTEGER NOT NULL DEFAULT 0,
+  clicked_related BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_blog_visit_events_created
+  ON blog_visit_events (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_blog_visit_events_visitor
+  ON blog_visit_events (visitor_id);

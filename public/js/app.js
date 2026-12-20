@@ -44,6 +44,101 @@ function setMetaDescription(text) {
   if (el && text) el.setAttribute('content', text);
 }
 
+// --- Lightweight Visitor & Reading Behavior Tracker ---
+function getOrCreateId(storage, key) {
+  try {
+    let val = storage.getItem(key);
+    if (!val) {
+      val = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+      storage.setItem(key, val);
+    }
+    return val;
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+}
+
+const tracker = {
+  eventId: null,
+  enteredAt: 0,
+  maxScroll: 0,
+  clickedRelated: false,
+  timer: null,
+};
+
+function sendTrackUpdate(type = 'leave', extra = {}) {
+  if (!tracker.eventId) return;
+  const durationSec = tracker.enteredAt ? Math.max(0, Math.round((Date.now() - tracker.enteredAt) / 1000)) : 0;
+  const payload = JSON.stringify({
+    type,
+    eventId: tracker.eventId,
+    durationSec,
+    scrollDepth: tracker.maxScroll,
+    clickedRelated: Boolean(tracker.clickedRelated || extra.clickedRelated),
+  });
+  try {
+    const blob = new Blob([payload], { type: 'application/json' });
+    if (navigator.sendBeacon && type === 'leave') {
+      navigator.sendBeacon('/api/track', blob);
+      return;
+    }
+  } catch {}
+  fetch('/api/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: payload,
+    keepalive: true,
+  }).catch(() => {});
+}
+
+function startPageTrack({ path, slug = '', title = '' }) {
+  // Flush previous pageview
+  if (tracker.eventId) sendTrackUpdate('leave');
+  clearInterval(tracker.timer);
+  tracker.eventId = null;
+  tracker.enteredAt = Date.now();
+  tracker.maxScroll = 0;
+  tracker.clickedRelated = false;
+
+  const visitorId = getOrCreateId(localStorage, 'blog-vid');
+  const sessionId = getOrCreateId(sessionStorage, 'blog-sid');
+
+  fetch('/api/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      type: 'pageview',
+      visitorId,
+      sessionId,
+      path,
+      slug,
+      title,
+      referrer: document.referrer || '',
+      screen: `${window.screen?.width || 0}x${window.screen?.height || 0}`,
+    }),
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d?.eventId) return;
+      tracker.eventId = d.eventId;
+      tracker.timer = setInterval(() => sendTrackUpdate('heartbeat'), 15000);
+    })
+    .catch(() => {});
+}
+
+function getRelatedPosts(currentPost, limit = 3) {
+  const tags = new Set(currentPost.tags || []);
+  return state.posts
+    .filter((p) => p.slug !== currentPost.slug)
+    .map((p) => {
+      const overlap = (p.tags || []).filter((t) => tags.has(t)).length;
+      return { post: p, score: overlap };
+    })
+    .sort((a, b) => b.score - a.score || String(b.post.date).localeCompare(String(a.post.date)))
+    .slice(0, limit)
+    .map((x) => x.post);
+}
+
 function updateThemeIcon() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const icon = document.getElementById('themeIcon');
@@ -143,6 +238,7 @@ function renderHome() {
       renderHome();
     });
   });
+  startPageTrack({ path: '/', slug: '', title: state.site.title || '首页' });
 }
 
 async function renderPost(slug) {
@@ -170,6 +266,24 @@ async function renderPost(slug) {
   let likesCount = post.likes || 0;
   let viewsCount = post.views || 0;
 
+  const relatedPosts = getRelatedPosts(post, 3);
+  const relatedHtml = relatedPosts.length
+    ? `<section class="related-section" aria-label="相关文章">
+         <h3>相关文章</h3>
+         <div class="related-grid">
+           ${relatedPosts
+             .map(
+               (rp) => `
+             <a href="/post/${encodeURIComponent(rp.slug)}" class="related-card" data-link data-related="1">
+               <div class="related-title">${escapeHtml(rp.title)}</div>
+               <div class="related-meta">${escapeHtml(formatDate(rp.date))} · 约 ${rp.readingMinutes || 1} 分钟</div>
+             </a>`
+             )
+             .join('')}
+         </div>
+       </section>`
+    : '';
+
   appEl.innerHTML = `
     <article>
       <a href="/" class="article-back" data-link>← 返回文章列表</a>
@@ -188,6 +302,8 @@ async function renderPost(slug) {
         ${coverHtml}
       </header>
       <div class="prose">${contentHtml}</div>
+
+      ${relatedHtml}
 
       <section class="article-engage">
         <button type="button" id="likeBtn" class="like-btn ${isLiked ? 'liked' : ''}" aria-pressed="${isLiked}">
@@ -363,6 +479,7 @@ async function renderPost(slug) {
 
   window.scrollTo(0, 0);
   updateReadingProgress();
+  startPageTrack({ path: `/post/${post.slug}`, slug: post.slug, title: post.title });
 }
 
 function renderArchive() {
@@ -429,6 +546,7 @@ function updateReadingProgress() {
   const docHeight = document.documentElement.scrollHeight - window.innerHeight;
   const pct = docHeight > 0 ? Math.min(100, Math.max(0, (window.scrollY / docHeight) * 100)) : 0;
   progressBar.style.width = `${pct}%`;
+  tracker.maxScroll = Math.max(tracker.maxScroll, Math.round(pct));
 }
 
 async function navigate(path, push = true) {
@@ -507,9 +625,18 @@ async function boot() {
     if (!link) return;
     const href = link.getAttribute('href');
     if (!href || href.startsWith('http')) return;
+    if (link.hasAttribute('data-related')) {
+      tracker.clickedRelated = true;
+      sendTrackUpdate('leave', { clickedRelated: true });
+    }
     e.preventDefault();
     closeSearch();
     navigate(href, true);
+  });
+
+  window.addEventListener('pagehide', () => sendTrackUpdate('leave'));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') sendTrackUpdate('leave');
   });
 
   window.addEventListener('popstate', () => navigate(location.pathname, false));

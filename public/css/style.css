@@ -1284,3 +1284,73 @@ input[type="checkbox"]:disabled {
   .trend-chart { gap: 4px; }
   .trend-label { font-size: 0.6rem; }
 }
+
+/* ===== Related Articles (Reader) ===== */
+.related-section {
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.related-section h3 {
+  margin: 0 0 14px;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.related-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+.related-card {
+  display: block;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition: border-color 0.16s ease, transform 0.14s ease;
+}
+.related-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.related-title {
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.45;
+  margin-bottom: 4px;
+}
+.related-meta {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+/* ===== Visitor Behavior Badges (Admin Analytics) ===== */
+.behavior-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  border: 1px solid var(--border-strong);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.behavior-pill.good {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+}
+.behavior-pill.warn {
+  color: #b7791f;
+  border-color: color-mix(in srgb, #b7791f 40%, transparent);
+}
+.behavior-pill.bounce {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+.mono-sub {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+}

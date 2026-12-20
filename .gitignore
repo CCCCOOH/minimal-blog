@@ -6,6 +6,7 @@ node_modules/
 data/site.json
 data/analytics.json
 data/comments.json
+data/visits.json
 data/uploads/
 .vercel
 .env*
