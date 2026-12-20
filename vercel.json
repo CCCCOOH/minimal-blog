@@ -7,10 +7,10 @@
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.mjs" },
-    { "source": "/uploads/(.*)", "destination": "/api/index.mjs" },
-    { "source": "/rss.xml", "destination": "/api/index.mjs" },
-    { "source": "/sitemap.xml", "destination": "/api/index.mjs" },
+    { "source": "/api/(.*)", "destination": "/api/index.mjs?__route=/api/$1" },
+    { "source": "/uploads/(.*)", "destination": "/api/index.mjs?__route=/uploads/$1" },
+    { "source": "/rss.xml", "destination": "/api/index.mjs?__route=/rss.xml" },
+    { "source": "/sitemap.xml", "destination": "/api/index.mjs?__route=/sitemap.xml" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/admin/(.*)", "destination": "/admin.html" },
     { "source": "/post/(.*)", "destination": "/index.html" },
