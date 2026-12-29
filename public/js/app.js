@@ -257,7 +257,7 @@ async function renderPost(slug) {
   const { post } = await res.json();
   document.title = `${post.title} · ${state.site.title}`;
   setMetaDescription(post.excerpt || state.site.subtitle || '');
-  const contentHtml = parseMarkdown(post.content || '');
+  const contentHtml = post.contentHtml || parseMarkdown(post.content || '');
   const coverHtml = post.cover
     ? `<div class="article-cover"><img src="${escapeHtml(post.cover)}" alt="${escapeHtml(post.title)}"></div>`
     : '';

@@ -9,7 +9,13 @@ await ensureDirs();
 const server = http.createServer(handleRequest);
 
 server.listen(PORT, HOST, () => {
-  const modeLabel = getStorageMode() === 'postgres' ? 'Postgres (Supabase / Neon)' : '本地文件系统 (data/)';
+  const mode = getStorageMode();
+  const modeLabel =
+    mode === 'postgres'
+      ? 'Postgres (DATABASE_URL)'
+      : mode === 'sqlite'
+        ? 'SQLite WAL 内置数据库 (data/blog.db)'
+        : '本地文件系统 (data/)';
   console.log(`\n  ✦ 极简博客已启动`);
   console.log(`  · 存储引擎: ${modeLabel}`);
   console.log(`  · 阅读前台: http://${HOST}:${PORT}`);

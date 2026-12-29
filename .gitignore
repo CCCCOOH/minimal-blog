@@ -7,6 +7,9 @@ data/site.json
 data/analytics.json
 data/comments.json
 data/visits.json
+data/blog.db
+data/blog.db-shm
+data/blog.db-wal
 data/uploads/
 .vercel
 .env*
